@@ -5,29 +5,11 @@ import {IEnhancedAccessControl} from "../../access-control/interfaces/IEnhancedA
 
 import {IRegistryDatastore} from "./IRegistryDatastore.sol";
 import {IStandardRegistry} from "./IStandardRegistry.sol";
-import {ITokenObserver} from "./ITokenObserver.sol";
 
 interface IPermissionedRegistry is IStandardRegistry, IEnhancedAccessControl {
     ////////////////////////////////////////////////////////////////////////
-    // Events
-    ////////////////////////////////////////////////////////////////////////
-
-    /// @notice Token observer was changed.
-    event TokenObserverUpdated(uint256 indexed tokenId, ITokenObserver observer);
-
-    ////////////////////////////////////////////////////////////////////////
     // Functions
     ////////////////////////////////////////////////////////////////////////
-
-    /// @notice Sets a token observer.
-    /// @param anyId The labelhash, token ID, or resource.
-    /// @param observer The new observer.
-    function setTokenObserver(uint256 anyId, ITokenObserver observer) external;
-
-    /// @notice Get a token observer.
-    /// @param anyId The labelhash, token ID, or resource.
-    /// @return observer The current observer.
-    function getTokenObserver(uint256 anyId) external view returns (ITokenObserver);
 
     /// @notice Get the latest owner of a token.
     ///         If the token was burned, returns null.

@@ -7,11 +7,12 @@ import {VerifiableFactory} from "@ensdomains/verifiable-factory/VerifiableFactor
 import {IERC1155Receiver} from "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import {ERC165, IERC165} from "@openzeppelin/contracts/utils/introspection/ERC165.sol";
 
-import {MigrationData} from "../../common/bridge/types/TransferData.sol";
 import {UnauthorizedCaller} from "../../common/CommonErrors.sol";
-import {L1BridgeController} from "../bridge/L1BridgeController.sol";
+import {IPermissionedRegistry} from "../../common/registry/interfaces/IPermissionedRegistry.sol";
+import {IRegistry} from "../../common/registry/interfaces/IRegistry.sol";
 
 import {LockedNamesLib} from "./libraries/LockedNamesLib.sol";
+import {MigrationData} from "./types/MigrationTypes.sol";
 
 contract L1LockedMigrationController is IERC1155Receiver, ERC165 {
     ////////////////////////////////////////////////////////////////////////
@@ -20,7 +21,7 @@ contract L1LockedMigrationController is IERC1155Receiver, ERC165 {
 
     INameWrapper public immutable NAME_WRAPPER;
 
-    L1BridgeController public immutable L1_BRIDGE_CONTROLLER;
+    IPermissionedRegistry public immutable ETH_REGISTRY;
 
     VerifiableFactory public immutable FACTORY;
 
@@ -38,12 +39,12 @@ contract L1LockedMigrationController is IERC1155Receiver, ERC165 {
 
     constructor(
         INameWrapper nameWrapper,
-        L1BridgeController l1BridgeController,
+        IPermissionedRegistry ethRegistry,
         VerifiableFactory factory,
         address migratedRegistryImplementation
     ) {
         NAME_WRAPPER = nameWrapper;
-        L1_BRIDGE_CONTROLLER = l1BridgeController;
+        ETH_REGISTRY = ethRegistry;
         FACTORY = factory;
         MIGRATED_REGISTRY_IMPLEMENTATION = migratedRegistryImplementation;
     }
@@ -140,8 +141,18 @@ contract L1LockedMigrationController is IERC1155Receiver, ERC165 {
                 revert TokenIdMismatch(tokenIds[i], uint256(labelHash));
             }
 
-            // Process the locked name migration through bridge
-            L1_BRIDGE_CONTROLLER.completeEjectionToL1(migrationDataArray[i].transferData);
+            // Register the name in the ETH registry
+            string memory label = NameCoder.firstLabel(
+                migrationDataArray[i].transferData.dnsEncodedName
+            );
+            ETH_REGISTRY.register(
+                label,
+                migrationDataArray[i].transferData.owner,
+                IRegistry(migrationDataArray[i].transferData.subregistry),
+                migrationDataArray[i].transferData.resolver,
+                migrationDataArray[i].transferData.roleBitmap,
+                migrationDataArray[i].transferData.expires
+            );
 
             // Finalize migration by freezing the name
             LockedNamesLib.freezeName(NAME_WRAPPER, tokenIds[i], fuses);

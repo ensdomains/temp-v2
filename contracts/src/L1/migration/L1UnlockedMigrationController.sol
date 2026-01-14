@@ -7,13 +7,15 @@ import {IERC1155Receiver} from "@openzeppelin/contracts/token/ERC1155/IERC1155Re
 import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import {ERC165, IERC165} from "@openzeppelin/contracts/utils/introspection/ERC165.sol";
 
-import {MigrationData} from "../../common/bridge/types/TransferData.sol";
 import {UnauthorizedCaller} from "../../common/CommonErrors.sol";
-import {L1BridgeController} from "../bridge/L1BridgeController.sol";
+import {IPermissionedRegistry} from "../../common/registry/interfaces/IPermissionedRegistry.sol";
+import {IRegistry} from "../../common/registry/interfaces/IRegistry.sol";
+
+import {MigrationData} from "./types/MigrationTypes.sol";
 
 /**
  * @title L1UnlockedMigrationController
- * @dev Base contract for the v1-to-v2 migration controller that only handles unlocked .eth 2LD names.
+ * @dev Contract for the v1-to-v2 migration controller that only handles unlocked .eth 2LD names.
  */
 contract L1UnlockedMigrationController is IERC1155Receiver, IERC721Receiver, ERC165 {
     ////////////////////////////////////////////////////////////////////////
@@ -22,7 +24,7 @@ contract L1UnlockedMigrationController is IERC1155Receiver, IERC721Receiver, ERC
 
     INameWrapper public immutable NAME_WRAPPER;
 
-    L1BridgeController public immutable L1_BRIDGE_CONTROLLER;
+    IPermissionedRegistry public immutable ETH_REGISTRY;
 
     ////////////////////////////////////////////////////////////////////////
     // Errors
@@ -36,9 +38,9 @@ contract L1UnlockedMigrationController is IERC1155Receiver, IERC721Receiver, ERC
     // Initialization
     ////////////////////////////////////////////////////////////////////////
 
-    constructor(INameWrapper nameWrapper, L1BridgeController l1BridgeController) {
+    constructor(INameWrapper nameWrapper, IPermissionedRegistry ethRegistry) {
         NAME_WRAPPER = nameWrapper;
-        L1_BRIDGE_CONTROLLER = l1BridgeController;
+        ETH_REGISTRY = ethRegistry;
     }
 
     /**
@@ -121,7 +123,7 @@ contract L1UnlockedMigrationController is IERC1155Receiver, IERC721Receiver, ERC
 
         (MigrationData memory migrationData) = abi.decode(data, (MigrationData));
 
-        _migrateNameViaBridge(tokenId, migrationData);
+        _migrateNameToRegistry(tokenId, migrationData);
 
         return this.onERC721Received.selector;
     }
@@ -151,32 +153,34 @@ contract L1UnlockedMigrationController is IERC1155Receiver, IERC721Receiver, ERC
                 // Unwrap the unlocked name before migration
                 bytes32 labelHash = bytes32(tokenIds[i]);
                 NAME_WRAPPER.unwrapETH2LD(labelHash, address(this), address(this));
-                // Process migration via bridge
-                _migrateNameViaBridge(tokenIds[i], migrationDataArray[i]);
+                // Process migration
+                _migrateNameToRegistry(tokenIds[i], migrationDataArray[i]);
             }
         }
     }
 
     /**
-     * @dev Migrate a name via the bridge.
+     * @dev Migrate a name to the registry.
      *
      * @param tokenId The token ID of the .eth name.
      * @param migrationData The migration data.
      */
-    function _migrateNameViaBridge(uint256 tokenId, MigrationData memory migrationData) internal {
+    function _migrateNameToRegistry(uint256 tokenId, MigrationData memory migrationData) internal {
         // Validate that tokenId matches the label hash
         (bytes32 labelHash, ) = NameCoder.readLabel(migrationData.transferData.dnsEncodedName, 0);
         if (tokenId != uint256(labelHash)) {
             revert TokenIdMismatch(tokenId, uint256(labelHash));
         }
 
-        // Handle L1 migration by setting up the name locally
-        if (migrationData.toL1) {
-            L1_BRIDGE_CONTROLLER.completeEjectionToL1(migrationData.transferData);
-        }
-        // Handle L2 migration by sending ejection message across bridge
-        else {
-            L1_BRIDGE_CONTROLLER.performMigrationEjection(tokenId, migrationData.transferData);
-        }
+        // Register the name in the ETH registry
+        string memory label = NameCoder.firstLabel(migrationData.transferData.dnsEncodedName);
+        ETH_REGISTRY.register(
+            label,
+            migrationData.transferData.owner,
+            IRegistry(migrationData.transferData.subregistry),
+            migrationData.transferData.resolver,
+            migrationData.transferData.roleBitmap,
+            migrationData.transferData.expires
+        );
     }
 }

@@ -53,8 +53,6 @@ type Future<T> = T | Promise<T>;
 // typescript key (see below) mapped to rocketh deploy name
 const renames: Record<string, string> = {
   ETHRegistrarV1: "BaseRegistrarImplementation",
-  L1BridgeController: "BridgeController",
-  L2BridgeController: "BridgeController",
 };
 
 const sharedContracts = {
@@ -64,10 +62,7 @@ const sharedContracts = {
   VerifiableFactory: artifacts.VerifiableFactory.abi,
   DedicatedResolver: artifacts.DedicatedResolver.abi,
   UserRegistry: artifacts.UserRegistry.abi,
-  // common
-  MockSurgeNativeBridge: artifacts.MockSurgeNativeBridge.abi,
   ETHRegistry: artifacts.PermissionedRegistry.abi,
-  BridgeController: artifacts.BridgeController.abi,
 } as const satisfies DeployedArtifacts;
 
 const l1Contracts = {
@@ -85,8 +80,6 @@ const l1Contracts = {
   DefaultReverseRegistrar: artifacts.DefaultReverseRegistrar.abi,
   DefaultReverseResolver: artifacts.DefaultReverseResolver.abi,
   //
-  L1SurgeBridge: artifacts.L1SurgeBridge.abi,
-  L1BridgeController: artifacts.L1BridgeController.abi,
   UnlockedMigrationController: artifacts.L1UnlockedMigrationController.abi,
   LockedMigrationController: artifacts.L1LockedMigrationController.abi,
   MigratedWrappedNameRegistryImpl: artifacts.MigratedWrappedNameRegistry.abi,
@@ -104,11 +97,6 @@ const l1Contracts = {
 
 const l2Contracts = {
   ...sharedContracts,
-  L2SurgeBridge: artifacts.L2SurgeBridge.abi,
-  L2BridgeController: artifacts.L2BridgeController.abi,
-  //
-  ETHRegistrar: artifacts.ETHRegistrar.abi,
-  StandardRentPriceOracle: artifacts.StandardRentPriceOracle.abi,
   MockUSDC: artifacts["test/mocks/MockERC20.sol/MockERC20"].abi,
   MockDAI: artifacts["test/mocks/MockERC20.sol/MockERC20"].abi,
 } as const satisfies DeployedArtifacts;
@@ -582,9 +570,6 @@ export async function setupCrossChainEnvironment({
     await setupEnsDotEth(l1, deployer);
     console.log("Setup ens.eth");
 
-    await setupBridgeConfiguration(l1, l2, deployer);
-    console.log("Setup bridge configuration");
-
     console.log("Deployed ENSv2");
     return {
       accounts,
@@ -724,57 +709,4 @@ async function setupEnsDotEth(l1: L1Deployment, account: Account) {
       MAX_EXPIRY,
     ]);
   }
-}
-
-async function setupBridgeConfiguration(
-  l1: L1Deployment,
-  l2: L2Deployment,
-  deployer: Account,
-) {
-  // Configure bridge relationships for cross-chain messaging
-  console.log("Configuring bridge relationships...");
-  console.log("L1SurgeBridge:", l1.contracts.L1SurgeBridge.address);
-  console.log("L2SurgeBridge:", l2.contracts.L2SurgeBridge.address);
-  console.log("L1BridgeController:", l1.contracts.L1BridgeController.address);
-  console.log("L2BridgeController:", l2.contracts.L2BridgeController.address);
-
-  // Grant ROLE_SET_BRIDGE to deployer so they can call setBridge
-  // ROLE_SET_BRIDGE = 1 << 4 = 16 (from BridgeRolesLib.sol)
-  const ROLE_SET_BRIDGE = 1n << 4n;
-  await l1.contracts.L1BridgeController.write.grantRootRoles([
-    ROLE_SET_BRIDGE,
-    deployer.address,
-  ]);
-  await l2.contracts.L2BridgeController.write.grantRootRoles([
-    ROLE_SET_BRIDGE,
-    deployer.address,
-  ]);
-
-  // Configure bridge controllers to point to their respective bridges
-  await l1.contracts.L1BridgeController.write.setBridge([
-    l1.contracts.L1SurgeBridge.address,
-  ]);
-  await l2.contracts.L2BridgeController.write.setBridge([
-    l2.contracts.L2SurgeBridge.address,
-  ]);
-
-  // Grant bridge roles to the bridges on their respective bridge controllers
-  await l1.contracts.L1BridgeController.write.grantRootRoles([
-    ROLES.OWNER.BRIDGE.EJECTOR,
-    l1.contracts.L1SurgeBridge.address,
-  ]);
-  await l2.contracts.L2BridgeController.write.grantRootRoles([
-    ROLES.OWNER.BRIDGE.EJECTOR,
-    l2.contracts.L2SurgeBridge.address,
-  ]);
-
-  // Configure destination bridge addresses for cross-chain messaging
-  await l1.contracts.L1SurgeBridge.write.setDestBridgeAddress([
-    l2.contracts.L2SurgeBridge.address,
-  ]);
-  await l2.contracts.L2SurgeBridge.write.setDestBridgeAddress([
-    l1.contracts.L1SurgeBridge.address,
-  ]);
-
-  console.log("✓ Bridge configuration complete");
 }

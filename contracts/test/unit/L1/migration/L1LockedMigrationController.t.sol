@@ -22,9 +22,6 @@ import {VerifiableFactory} from "@ensdomains/verifiable-factory/VerifiableFactor
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 
 import {EACBaseRolesLib} from "~src/common/access-control/EnhancedAccessControl.sol";
-import {IBridge} from "~src/common/bridge/interfaces/IBridge.sol";
-import {BridgeRolesLib} from "~src/common/bridge/libraries/BridgeRolesLib.sol";
-import {TransferData, MigrationData} from "~src/common/bridge/types/TransferData.sol";
 import {UnauthorizedCaller} from "~src/common/CommonErrors.sol";
 import {IPermissionedRegistry} from "~src/common/registry/interfaces/IPermissionedRegistry.sol";
 import {IRegistry} from "~src/common/registry/interfaces/IRegistry.sol";
@@ -32,8 +29,8 @@ import {IRegistryMetadata} from "~src/common/registry/interfaces/IRegistryMetada
 import {RegistryRolesLib} from "~src/common/registry/libraries/RegistryRolesLib.sol";
 import {PermissionedRegistry} from "~src/common/registry/PermissionedRegistry.sol";
 import {RegistryDatastore} from "~src/common/registry/RegistryDatastore.sol";
-import {L1BridgeController} from "~src/L1/bridge/L1BridgeController.sol";
 import {L1LockedMigrationController} from "~src/L1/migration/L1LockedMigrationController.sol";
+import {TransferData, MigrationData} from "~src/L1/migration/types/MigrationTypes.sol";
 import {LockedNamesLib} from "~src/L1/migration/libraries/LockedNamesLib.sol";
 import {MigratedWrappedNameRegistry} from "~src/L1/registry/MigratedWrappedNameRegistry.sol";
 import {MockHCAFactoryBasic} from "~test/mocks/MockHCAFactoryBasic.sol";
@@ -75,22 +72,6 @@ contract MockNameWrapper {
     }
 }
 
-contract MockBridge is IBridge {
-    bytes public lastMessage;
-
-    function sendMessage(bytes memory message) external payable override {
-        lastMessage = message;
-    }
-
-    function getMinGasLimit(bytes calldata) external pure override returns (uint32) {
-        return 100000;
-    }
-
-    function getLastMessage() external view returns (bytes memory) {
-        return lastMessage;
-    }
-}
-
 contract MockRegistryMetadata is IRegistryMetadata {
     function tokenUri(uint256) external pure override returns (string memory) {
         return "";
@@ -100,8 +81,6 @@ contract MockRegistryMetadata is IRegistryMetadata {
 contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
     L1LockedMigrationController controller;
     MockNameWrapper nameWrapper;
-    MockBridge bridge;
-    L1BridgeController bridgeController;
     RegistryDatastore datastore;
     MockRegistryMetadata metadata;
     PermissionedRegistry registry;
@@ -118,22 +97,12 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
 
     function setUp() public {
         nameWrapper = new MockNameWrapper();
-        bridge = new MockBridge();
         datastore = new RegistryDatastore();
         metadata = new MockRegistryMetadata();
         hcaFactory = new MockHCAFactoryBasic();
 
         // Deploy factory and implementation
         factory = new VerifiableFactory();
-        implementation = new MigratedWrappedNameRegistry(
-            INameWrapper(address(nameWrapper)),
-            IPermissionedRegistry(address(registry)), // ethRegistry
-            factory,
-            datastore,
-            hcaFactory,
-            metadata,
-            fallbackResolver
-        );
 
         // Setup eth registry
         registry = new PermissionedRegistry(
@@ -144,24 +113,28 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
             EACBaseRolesLib.ALL_ROLES
         );
 
-        // Setup bridge controller
-        bridgeController = new L1BridgeController(registry, bridge);
-
-        // Grant necessary roles
-        registry.grantRootRoles(
-            RegistryRolesLib.ROLE_REGISTRAR | RegistryRolesLib.ROLE_UNREGISTER,
-            address(bridgeController)
+        implementation = new MigratedWrappedNameRegistry(
+            INameWrapper(address(nameWrapper)),
+            IPermissionedRegistry(address(registry)),
+            factory,
+            datastore,
+            hcaFactory,
+            metadata,
+            fallbackResolver
         );
 
         controller = new L1LockedMigrationController(
             INameWrapper(address(nameWrapper)),
-            bridgeController,
+            registry,
             factory,
             address(implementation)
         );
 
-        // Grant bridge controller permission to be called by migration controller
-        bridgeController.grantRootRoles(BridgeRolesLib.ROLE_EJECTOR, address(controller));
+        // Grant controller permission to register names
+        registry.grantRootRoles(
+            RegistryRolesLib.ROLE_REGISTRAR | RegistryRolesLib.ROLE_UNREGISTER,
+            address(controller)
+        );
 
         testTokenId = uint256(keccak256(bytes(testLabel)));
     }
@@ -182,7 +155,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                     RegistryRolesLib.ROLE_SET_SUBREGISTRY,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -223,7 +195,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_SUBREGISTRY, // This should be completely ignored
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -290,7 +261,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -316,7 +286,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER, // Note: only regular roles, no admin roles expected
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -342,7 +311,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -371,7 +339,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -418,8 +385,7 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                     roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                     expires: uint64(block.timestamp + 86400 * (i + 1))
                 }),
-                toL1: true,
-                salt: uint256(keccak256(abi.encodePacked(labels[i], block.timestamp, i)))
+                    salt: uint256(keccak256(abi.encodePacked(labels[i], block.timestamp, i)))
             });
         }
 
@@ -471,7 +437,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: saltData
         });
 
@@ -514,7 +479,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_SUBREGISTRY, // This should be ignored
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -579,7 +543,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: 0,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -630,7 +593,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                     RegistryRolesLib.ROLE_SET_RESOLVER_ADMIN, // Should be ignored
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -694,7 +656,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_REGISTRAR | RegistryRolesLib.ROLE_REGISTRAR_ADMIN, // Should be ignored
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -759,7 +720,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_SUBREGISTRY, // Should be ignored
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -815,7 +775,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_SUBREGISTRY,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -842,7 +801,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, "owner_test")))
         });
 
@@ -895,7 +853,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 
@@ -946,7 +903,6 @@ contract L1LockedMigrationControllerTest is Test, ERC1155Holder {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: true,
             salt: uint256(keccak256(abi.encodePacked(testLabel, block.timestamp)))
         });
 

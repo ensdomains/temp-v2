@@ -20,8 +20,7 @@ import {
     IPermissionedRegistry,
     IEnhancedAccessControl,
     IRegistry,
-    IStandardRegistry,
-    ITokenObserver
+    IStandardRegistry
 } from "~src/common/registry/PermissionedRegistry.sol";
 import {MockHCAFactoryBasic} from "~test/mocks/MockHCAFactoryBasic.sol";
 import {MockPermissionedRegistry} from "~test/mocks/MockPermissionedRegistry.sol";
@@ -38,20 +37,14 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
     RegistryDatastore datastore;
     MockPermissionedRegistry registry;
     MockHCAFactoryBasic hcaFactory;
-    MockTokenObserver observer;
-    RevertingTokenObserver revertingObserver;
     IRegistryMetadata metadata;
 
     // Role bitmaps for different permission configurations
 
     uint256 constant DEFAULT_ROLE_BITMAP =
-        RegistryRolesLib.ROLE_SET_SUBREGISTRY |
-            RegistryRolesLib.ROLE_SET_RESOLVER |
-            RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER;
-    uint256 constant LOCKED_RESOLVER_ROLE_BITMAP =
-        RegistryRolesLib.ROLE_SET_SUBREGISTRY | RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER;
-    uint256 constant LOCKED_SUBREGISTRY_ROLE_BITMAP =
-        RegistryRolesLib.ROLE_SET_RESOLVER | RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER;
+        RegistryRolesLib.ROLE_SET_SUBREGISTRY | RegistryRolesLib.ROLE_SET_RESOLVER;
+    uint256 constant LOCKED_RESOLVER_ROLE_BITMAP = RegistryRolesLib.ROLE_SET_SUBREGISTRY;
+    uint256 constant LOCKED_SUBREGISTRY_ROLE_BITMAP = RegistryRolesLib.ROLE_SET_RESOLVER;
     uint256 constant NO_ROLES_ROLE_BITMAP = 0;
 
     address user1 = makeAddr("user1");
@@ -75,8 +68,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
             address(this),
             deployerRoles
         );
-        observer = new MockTokenObserver();
-        revertingObserver = new RevertingTokenObserver();
     }
 
     function test_constructor_sets_roles() public view {
@@ -680,170 +671,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         assertEq(registry.getResolver("test2"), address(0));
     }
 
-    // Token observers
-
-    function test_token_observer_renew() public {
-        uint256 tokenId = registry.register(
-            "test2",
-            address(this),
-            registry,
-            address(0),
-            DEFAULT_ROLE_BITMAP,
-            _after(100)
-        );
-        registry.setTokenObserver(tokenId, observer);
-
-        uint64 newExpiry = _after(200);
-        registry.renew(tokenId, newExpiry);
-
-        assertEq(observer.lastTokenId(), tokenId);
-        assertEq(observer.lastExpiry(), newExpiry);
-        assertEq(observer.lastCaller(), address(this));
-    }
-
-    function test_Revert_set_token_observer_if_not_owner_with_role() public {
-        // Register a token with a specific owner
-        address tokenOwner = address(1);
-        uint256 tokenId = registry.register(
-            "test2",
-            tokenOwner,
-            registry,
-            address(0),
-            DEFAULT_ROLE_BITMAP,
-            _after(100)
-        );
-
-        // Create a user who is not the owner and has no roles
-        address randomUser = address(2);
-        assertFalse(
-            registry.hasRoles(
-                registry.getResource(tokenId),
-                RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-                randomUser
-            )
-        );
-        assertNotEq(registry.ownerOf(tokenId), randomUser);
-
-        // When this user tries to set the token observer, it should revert
-        vm.startPrank(randomUser);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IEnhancedAccessControl.EACUnauthorizedAccountRoles.selector,
-                registry.getResource(tokenId),
-                RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-                randomUser
-            )
-        );
-        registry.setTokenObserver(tokenId, observer);
-        vm.stopPrank();
-    }
-
-    function test_token_owner_without_role_cannot_set_observer() public {
-        // Register a token with NO token observer role
-        uint256 roleBitmap = RegistryRolesLib.ROLE_SET_SUBREGISTRY |
-            RegistryRolesLib.ROLE_SET_RESOLVER; // Explicitly exclude RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER
-        uint256 tokenId = registry.register(
-            "test2",
-            user1,
-            registry,
-            address(0),
-            roleBitmap,
-            _after(86400)
-        );
-
-        // Verify the owner doesn't have the SET_TOKEN_OBSERVER role
-        assertFalse(
-            registry.hasRoles(
-                registry.getResource(tokenId),
-                RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-                user1
-            )
-        );
-
-        // Owner should not be able to set token observer without the role
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IEnhancedAccessControl.EACUnauthorizedAccountRoles.selector,
-                registry.getResource(tokenId),
-                RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-                user1
-            )
-        );
-        vm.prank(user1);
-        registry.setTokenObserver(tokenId, observer);
-    }
-
-    function test_non_owner_with_role_can_set_observer() public {
-        uint256 tokenId = registry.register(
-            "test2",
-            user1,
-            registry,
-            address(0),
-            DEFAULT_ROLE_BITMAP,
-            _after(86400)
-        );
-
-        address tokenObserverSetter = makeAddr("tokenObserverSetter");
-
-        // Grant the SET_TOKEN_OBSERVER role specifically for this token to a non-owner
-        registry.grantRoles(
-            registry.getResource(tokenId),
-            RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-            tokenObserverSetter
-        );
-
-        // Verify the role was granted
-        assertTrue(
-            registry.hasRoles(
-                registry.getResource(tokenId),
-                RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-                tokenObserverSetter
-            )
-        );
-
-        uint256 newTokenId = registry.getTokenId(tokenId);
-
-        // The non-owner with role should be able to set the token observer
-        vm.prank(tokenObserverSetter);
-        registry.setTokenObserver(newTokenId, observer);
-
-        // Verify observer was set
-        assertEq(address(registry.getTokenObserver(newTokenId)), address(observer));
-    }
-
-    function test_Revert_renew_when_token_observer_reverts() public {
-        uint256 tokenId = registry.register(
-            "test2",
-            address(this),
-            registry,
-            address(0),
-            DEFAULT_ROLE_BITMAP,
-            _after(100)
-        );
-        registry.setTokenObserver(tokenId, revertingObserver);
-
-        uint64 newExpiry = _after(200);
-        vm.expectRevert(RevertingTokenObserver.ObserverReverted.selector);
-        registry.renew(tokenId, newExpiry);
-
-        uint64 expiry = registry.getExpiry(tokenId);
-        assertEq(expiry, _after(100));
-    }
-
-    function test_set_token_observer_emits_event() public {
-        uint256 tokenId = registry.register(
-            "test2",
-            address(this),
-            registry,
-            address(0),
-            DEFAULT_ROLE_BITMAP,
-            _after(100)
-        );
-        vm.expectEmit(true, false, false, true);
-        emit IPermissionedRegistry.TokenObserverUpdated(tokenId, observer);
-        registry.setTokenObserver(tokenId, observer);
-    }
-
     function test_expired_name_reregistration_resets_roles() public {
         // Register a name with owner1
         address owner1 = makeAddr("owner1");
@@ -871,13 +698,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
             registry.hasRoles(
                 registry.getResource(tokenId),
                 RegistryRolesLib.ROLE_SET_RESOLVER,
-                owner1
-            )
-        );
-        assertTrue(
-            registry.hasRoles(
-                registry.getResource(tokenId),
-                RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
                 owner1
             )
         );
@@ -930,17 +750,11 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
             registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_SUBREGISTRY, owner1)
         );
         assertFalse(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_RESOLVER, owner1));
-        assertFalse(
-            registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER, owner1)
-        );
         assertFalse(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_RENEW, owner1));
 
         // And owner2 should have the default roles
         assertTrue(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_SUBREGISTRY, owner2));
         assertTrue(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_RESOLVER, owner2));
-        assertTrue(
-            registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER, owner2)
-        );
     }
 
     function test_eacVersionId_increments_on_reregistration_after_expiry() public {
@@ -1210,13 +1024,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
             )
         );
         assertTrue(
-            registry.hasRoles(
-                registry.getResource(newTokenId),
-                RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-                owner1
-            )
-        );
-        assertTrue(
             registry.hasRoles(registry.getResource(newTokenId), RegistryRolesLib.ROLE_RENEW, owner1)
         );
 
@@ -1237,34 +1044,12 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
             registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_SUBREGISTRY, owner1)
         );
         assertFalse(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_RESOLVER, owner1));
-        assertFalse(
-            registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER, owner1)
-        );
         assertFalse(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_RENEW, owner1));
 
         // New owner should automatically receive any roles after transfer
         assertTrue(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_SUBREGISTRY, owner2));
         assertTrue(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_RESOLVER, owner2));
-        assertTrue(
-            registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER, owner2)
-        );
         assertTrue(registry.hasRoles(newResourceId, RegistryRolesLib.ROLE_RENEW, owner2));
-    }
-
-    function test_Revert_setTokenObserver_when_token_expired() public {
-        uint256 tokenId = registry.register(
-            "test2",
-            address(this),
-            registry,
-            address(0),
-            DEFAULT_ROLE_BITMAP,
-            _after(100)
-        );
-
-        vm.warp(_after(101));
-
-        vm.expectRevert(abi.encodeWithSelector(IStandardRegistry.NameExpired.selector, tokenId));
-        registry.setTokenObserver(tokenId, observer);
     }
 
     function test_setSubregistry() external {
@@ -1331,39 +1116,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         vm.expectRevert(abi.encodeWithSelector(IStandardRegistry.NameExpired.selector, tokenId));
         vm.prank(user1);
         registry.setResolver(tokenId, testResolver);
-    }
-
-    function test_setTokenObserver() public {
-        uint256 tokenId = registry.register(
-            testLabel,
-            user1,
-            testRegistry,
-            testResolver,
-            RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER,
-            _after(100)
-        );
-        address newObserver = makeAddr("new");
-        vm.expectEmit(true, false, false, true);
-        emit IPermissionedRegistry.TokenObserverUpdated(tokenId, ITokenObserver(newObserver));
-        vm.prank(user1);
-        registry.setTokenObserver(tokenId, ITokenObserver(newObserver));
-        assertEq(address(registry.getTokenObserver(tokenId)), newObserver);
-    }
-
-    function test_setTokenObserver_expired() public {
-        uint64 expiry = _after(100);
-        uint256 tokenId = registry.register(
-            testLabel,
-            user1,
-            testRegistry,
-            testResolver,
-            NO_ROLES_ROLE_BITMAP,
-            expiry
-        );
-        vm.warp(expiry + 1);
-        vm.expectRevert(abi.encodeWithSelector(IStandardRegistry.NameExpired.selector, tokenId));
-        vm.prank(user1);
-        registry.setTokenObserver(tokenId, observer);
     }
 
     function test_token_regeneration_on_role_grant() public {
@@ -1478,7 +1230,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         // Verify the owner still has ALL the permissions
         assertTrue(registry.hasRoles(resourceId, RegistryRolesLib.ROLE_SET_SUBREGISTRY, owner1));
         assertTrue(registry.hasRoles(resourceId, RegistryRolesLib.ROLE_SET_RESOLVER, owner1));
-        assertTrue(registry.hasRoles(resourceId, RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER, owner1));
         assertTrue(registry.hasRoles(resourceId, RegistryRolesLib.ROLE_RENEW, owner1));
 
         // Verify the other user has their role
@@ -1632,11 +1383,10 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
 
         (uint256 counts, ) = registry.getAssigneeCount(tokenId, DEFAULT_ROLE_BITMAP);
 
-        // DEFAULT_ROLE_BITMAP includes SET_SUBREGISTRY, SET_RESOLVER, SET_TOKEN_OBSERVER
+        // DEFAULT_ROLE_BITMAP includes SET_SUBREGISTRY and SET_RESOLVER
         // Each should have 1 assignee
         uint256 expectedCount = (1 * RegistryRolesLib.ROLE_SET_SUBREGISTRY) |
-            (1 * RegistryRolesLib.ROLE_SET_RESOLVER) |
-            (1 * RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER);
+            (1 * RegistryRolesLib.ROLE_SET_RESOLVER);
         assertEq(counts, expectedCount, "Should have count of 1 for each default role");
     }
 
@@ -2586,25 +2336,5 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
 
     function _after(uint256 dt) internal view returns (uint64) {
         return uint64(block.timestamp + dt);
-    }
-}
-
-contract MockTokenObserver is ITokenObserver {
-    uint256 public lastTokenId;
-    uint64 public lastExpiry;
-    address public lastCaller;
-
-    function onRenew(uint256 tokenId, uint64 expires, address renewedBy) external {
-        lastTokenId = tokenId;
-        lastExpiry = expires;
-        lastCaller = renewedBy;
-    }
-}
-
-contract RevertingTokenObserver is ITokenObserver {
-    error ObserverReverted();
-
-    function onRenew(uint256, uint64, address) external pure {
-        revert ObserverReverted();
     }
 }

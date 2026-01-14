@@ -18,7 +18,6 @@ import {IRegistry} from "./interfaces/IRegistry.sol";
 import {IRegistryDatastore} from "./interfaces/IRegistryDatastore.sol";
 import {IRegistryMetadata} from "./interfaces/IRegistryMetadata.sol";
 import {IStandardRegistry} from "./interfaces/IStandardRegistry.sol";
-import {ITokenObserver} from "./interfaces/ITokenObserver.sol";
 import {RegistryRolesLib} from "./libraries/RegistryRolesLib.sol";
 import {MetadataMixin} from "./MetadataMixin.sol";
 
@@ -28,12 +27,6 @@ contract PermissionedRegistry is
     IPermissionedRegistry,
     MetadataMixin
 {
-    ////////////////////////////////////////////////////////////////////////
-    // Storage
-    ////////////////////////////////////////////////////////////////////////
-
-    mapping(uint256 canonicalId => ITokenObserver observer) _tokenObservers;
-
     ////////////////////////////////////////////////////////////////////////
     // Initialization
     ////////////////////////////////////////////////////////////////////////
@@ -93,11 +86,6 @@ contract PermissionedRegistry is
         emit ResolverUpdated(tokenId, resolver);
     }
 
-    /// @inheritdoc IPermissionedRegistry
-    function getTokenObserver(uint256 anyId) external view returns (ITokenObserver) {
-        return _tokenObservers[LibLabel.getCanonicalId(anyId)];
-    }
-
     /// @inheritdoc IStandardRegistry
     function register(
         string calldata label,
@@ -127,21 +115,7 @@ contract PermissionedRegistry is
         }
         entry.expiry = newExpiry;
         DATASTORE.setEntry(tokenId, entry);
-        ITokenObserver observer = _tokenObservers[LibLabel.getCanonicalId(tokenId)];
-        if (address(observer) != address(0)) {
-            observer.onRenew(tokenId, newExpiry, _msgSender());
-        }
         emit ExpiryUpdated(tokenId, newExpiry, _msgSender());
-    }
-
-    /// @inheritdoc IPermissionedRegistry
-    function setTokenObserver(uint256 anyId, ITokenObserver observer) public override {
-        (uint256 tokenId, ) = _checkExpiryAndTokenRoles(
-            anyId,
-            RegistryRolesLib.ROLE_SET_TOKEN_OBSERVER
-        );
-        _tokenObservers[LibLabel.getCanonicalId(tokenId)] = observer;
-        emit TokenObserverUpdated(tokenId, observer);
     }
 
     /// @inheritdoc IEnhancedAccessControl
@@ -304,7 +278,6 @@ contract PermissionedRegistry is
         address prevOwner = super.ownerOf(tokenId);
         if (prevOwner != address(0)) {
             _burn(prevOwner, tokenId, 1);
-            delete _tokenObservers[LibLabel.getCanonicalId(tokenId)];
             ++entry.eacVersionId;
             ++entry.tokenVersionId;
             tokenId = _constructTokenId(tokenId, entry);
@@ -385,7 +358,6 @@ contract PermissionedRegistry is
             address owner = super.ownerOf(tokenId); // skip expiry check
             if (owner != address(0)) {
                 _burn(owner, tokenId, 1);
-                // keep _tokenObservers
                 ++entry.tokenVersionId;
                 DATASTORE.setEntry(tokenId, entry);
                 uint256 newTokenId = _constructTokenId(tokenId, entry);

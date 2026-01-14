@@ -22,7 +22,7 @@ import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.s
 import {IERC1155Receiver} from "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
-import {TransferData, MigrationData} from "~src/common/bridge/types/TransferData.sol";
+import {TransferData, MigrationData} from "~src/L1/migration/types/MigrationTypes.sol";
 import {UnauthorizedCaller} from "~src/common/CommonErrors.sol";
 import {IPermissionedRegistry} from "~src/common/registry/interfaces/IPermissionedRegistry.sol";
 import {IRegistry} from "~src/common/registry/interfaces/IRegistry.sol";
@@ -320,7 +320,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("test_salt")))
                     })
                 )
@@ -372,7 +372,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                         roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                         expires: uint64(block.timestamp + 86400)
                     }),
-                    toL1: false,
+                    
                     salt: uint256(keccak256(abi.encodePacked("test_salt")))
                 })
             )
@@ -407,7 +407,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                         roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                         expires: uint64(block.timestamp + 86400)
                     }),
-                    toL1: false,
+                    
                     salt: uint256(keccak256(abi.encodePacked("test_salt")))
                 })
             )
@@ -592,7 +592,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("test_resolver_clear")))
                     })
                 )
@@ -667,7 +667,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("test_resolver_preserve")))
                     })
                 )
@@ -748,7 +748,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                         roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                         expires: expiry
                     }),
-                    toL1: false,
+                    
                     salt: uint256(keccak256(abi.encodePacked("test_already_registered")))
                 })
             )
@@ -804,7 +804,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                         roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                         expires: expiry
                     }),
-                    toL1: false,
+                    
                     salt: uint256(keccak256(abi.encodePacked("test_not_controlled")))
                 })
             )
@@ -981,7 +981,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("test_locked_migration")))
                     })
                 )
@@ -1021,7 +1021,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: false,
+            
             salt: uint256(keccak256(abi.encodePacked("batch_test_simple")))
         });
 
@@ -1069,7 +1069,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: false,
+            
             salt: uint256(keccak256(abi.encodePacked("batch_test_1")))
         });
         migrationDataArray[1] = MigrationData({
@@ -1081,7 +1081,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: false,
+            
             salt: uint256(keccak256(abi.encodePacked("batch_test_2")))
         });
 
@@ -1177,7 +1177,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: false,
+            
             salt: uint256(keccak256(abi.encodePacked("unauthorized_test")))
         });
 
@@ -1196,7 +1196,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: false,
+            
             salt: uint256(keccak256(abi.encodePacked("zero_address_test")))
         });
 
@@ -1216,7 +1216,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                 roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                 expires: uint64(block.timestamp + 86400)
             }),
-            toL1: false,
+            
             salt: uint256(keccak256(abi.encodePacked("random_contract_test")))
         });
 
@@ -1568,7 +1568,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                         roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                         expires: uint64(block.timestamp + 86400)
                     }),
-                    toL1: false,
+                    
                     salt: uint256(keccak256(abi.encodePacked("existing_test")))
                 })
             )
@@ -1641,7 +1641,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("deep_4ld_test")))
                     })
                 )
@@ -1697,7 +1697,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                         roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                         expires: expiry
                     }),
-                    toL1: false,
+                    
                     salt: uint256(keccak256(abi.encodePacked("mixed_test")))
                 })
             )
@@ -1759,7 +1759,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: uint64(block.timestamp + 86400)
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("com_test")))
                     })
                 )
@@ -1817,7 +1817,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("emancipated_only_test")))
                     })
                 )
@@ -1876,7 +1876,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("locked_not_emancipated_test")))
                     })
                 )
@@ -1939,7 +1939,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                         roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER, // Only regular role, no admin role
                         expires: expiry
                     }),
-                    toL1: false,
+                    
                     salt: uint256(keccak256(abi.encodePacked("frozen_test")))
                 })
             )
@@ -1996,7 +1996,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("restrictive_test")))
                     })
                 )
@@ -2059,7 +2059,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("extendable_test")))
                     })
                 )
@@ -2122,7 +2122,7 @@ contract MigratedWrappedNameRegistryTest is Test {
                             roleBitmap: RegistryRolesLib.ROLE_SET_RESOLVER,
                             expires: expiry
                         }),
-                        toL1: false,
+                        
                         salt: uint256(keccak256(abi.encodePacked("nosub_test")))
                     })
                 )

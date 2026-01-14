@@ -1,13 +1,12 @@
 import { artifacts, execute } from "@rocketh";
-import { ROLES } from "../constants.js";
 
 export default execute(
-  async ({ deploy, execute: write, get, namedAccounts: { deployer } }) => {
+  async ({ deploy, get, namedAccounts: { deployer } }) => {
     const nameWrapperV1 =
       get<(typeof artifacts.NameWrapper)["abi"]>("NameWrapper");
 
-    const bridgeController =
-      get<(typeof artifacts.L1BridgeController)["abi"]>("BridgeController");
+    const ethRegistry =
+      get<(typeof artifacts.ETHRegistry)["abi"]>("ETHRegistry");
 
     const verifiableFactory =
       get<(typeof artifacts.VerifiableFactory)["abi"]>("VerifiableFactory");
@@ -16,31 +15,22 @@ export default execute(
       (typeof artifacts.MigratedWrappedNameRegistry)["abi"]
     >("MigratedWrappedNameRegistryImpl");
 
-    const lockedMigrationController = await deploy(
-      "LockedMigrationController",
-      {
-        account: deployer,
-        artifact: artifacts.L1LockedMigrationController,
-        args: [
-          nameWrapperV1.address,
-          bridgeController.address,
-          verifiableFactory.address,
-          migratedWrappedNameRegistryImpl.address,
-        ],
-      },
-    );
-
-    await write(bridgeController, {
-      functionName: "grantRootRoles",
-      args: [ROLES.OWNER.BRIDGE.EJECTOR, lockedMigrationController.address],
+    await deploy("LockedMigrationController", {
       account: deployer,
+      artifact: artifacts.L1LockedMigrationController,
+      args: [
+        nameWrapperV1.address,
+        ethRegistry.address,
+        verifiableFactory.address,
+        migratedWrappedNameRegistryImpl.address,
+      ],
     });
   },
   {
     tags: ["LockedMigrationController", "l1"],
     dependencies: [
       "NameWrapper",
-      "BridgeController",
+      "ETHRegistry",
       "VerifiableFactory",
       "MigratedWrappedNameRegistryImpl",
     ],

@@ -24,10 +24,6 @@ const FLAGS = {
   USER: {
     UPGRADE: 1n << 20n,
   },
-  // see: LibBridgeRoles.sol
-  BRIDGE: {
-    EJECTOR: 1n << 0n,
-  },
 } as const satisfies Flags;
 function mapFlags(flags: Flags, fn: (x: bigint) => bigint): Flags {
   return Object.fromEntries(
