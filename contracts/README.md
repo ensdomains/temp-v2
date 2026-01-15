@@ -9,11 +9,9 @@ This repository hosts the smart contracts for ENSv2 (Ethereum Name Service versi
 
 ENSv2 transitions from a flat registry to a hierarchical system that enables:
 
-- **L2 Scalability**: .eth names registered and managed on Layer 2 with reduced gas costs
 - **Flexible Ownership**: Custom registry implementations for different ownership models
-- **Cross-Chain Support**: Seamless name resolution across L1 and L2
 - **Backward Compatibility**: Unmigrated ENSv1 names continue to function
-- **Enhanced Security**: Names can be "ejected" to L1 for maximum security guarantees
+- **Gas Efficiency**: Optimized storage and access control patterns
 
 ### Key Features
 
@@ -31,7 +29,7 @@ ENSv2 transitions from a flat registry to a hierarchical system that enables:
 - Each registry is responsible for one name and its direct subdomains
 - Registries implement ERC1155, treating subdomains as NFTs
 - Must implement the `IRegistry` interface for standard resolution
-- All registries store data in the singleton `RegistryDatastore` to reduce the number of storage proofs needed for CCIP-Read cross-chain lookups
+- All registries store data in the singleton `RegistryDatastore` for efficient storage access
 
 **Root Registry** → **TLD Registries** (.eth, .box, etc.) → **Domain Registries** (example.eth) → **Subdomain Registries** (sub.example.eth)
 
@@ -95,7 +93,7 @@ In registry contracts, EAC is used with these specific behaviors:
 
 **Resource ID Generation**: Resource IDs the canonical token ids (see above).
 
-**Registry-Specific Roles**: From [`RegistryRolesLib.sol`](src/common/registry/libraries/RegistryRolesLib.sol):
+**Registry-Specific Roles**: From [`RegistryRolesLib.sol`](src/registry/libraries/RegistryRolesLib.sol):
 
 | Role | Bit Position | Admin Bit Position | Description |
 |------|--------------|--------------------| ----------- |
@@ -103,9 +101,8 @@ In registry contracts, EAC is used with these specific behaviors:
 | `ROLE_RENEW` | 4 | 132 | Can renew name registrations |
 | `ROLE_SET_SUBREGISTRY` | 8 | 136 | Can change subregistry addresses |
 | `ROLE_SET_RESOLVER` | 12 | 140 | Can change the resolver address |
-| `ROLE_SET_TOKEN_OBSERVER` | 16 | 144 | Can set token observer contracts |
-| `ROLE_UNREGISTER` | 24 | 152 | Can unregister (delete) name registrations |
-| `ROLE_CAN_TRANSFER_ADMIN` | - | 148 | Auto-granted to new name owner. Revoking this creates a soulbound NFT. |
+| `ROLE_UNREGISTER` | 20 | 148 | Can unregister (delete) name registrations |
+| `ROLE_CAN_TRANSFER_ADMIN` | - | 144 | Auto-granted to new name owner. Revoking this creates a soulbound NFT. |
 
 **Note**: `ROLE_REGISTRAR` is a root-only role since creating new subnames has no logical resource-specific equivalent (the resource doesn't exist yet).
 
@@ -183,7 +180,7 @@ registry.grantRoles(
 ### Registry System
 
 #### `IRegistry` - Core Interface
-[src/common/registry/interfaces/IRegistry.sol](src/common/registry/interfaces/IRegistry.sol)
+[src/registry/interfaces/IRegistry.sol](src/registry/interfaces/IRegistry.sol)
 
 Standard interface all registries must implement:
 ```solidity
@@ -196,9 +193,9 @@ interface IRegistry is IERC1155Singleton {
 ```
 
 #### `RegistryDatastore` - Singleton Storage
-[src/common/registry/RegistryDatastore.sol](src/common/registry/RegistryDatastore.sol)
+[src/registry/RegistryDatastore.sol](src/registry/RegistryDatastore.sol)
 
-Universal storage contract for all registries. Reduces storage proof complexity for L2 resolution.
+Universal storage contract for all registries.
 
 **Key Functions**:
 - `getEntry(address registry, uint256 tokenId)`: Fetch an entry
@@ -218,7 +215,7 @@ struct Entry {
 ```
 
 #### `PermissionedRegistry` - Standard Implementation
-[src/common/registry/PermissionedRegistry.sol](src/common/registry/PermissionedRegistry.sol)
+[src/registry/PermissionedRegistry.sol](src/registry/PermissionedRegistry.sol)
 
 Feature-complete registry with role-based access control:
 - ERC1155 NFT for subdomains
@@ -227,123 +224,34 @@ Feature-complete registry with role-based access control:
 - Metadata support (name, description, image)
 
 #### `ERC1155Singleton` - Gas-Optimized NFT
-[src/common/erc1155/ERC1155Singleton.sol](src/common/erc1155/ERC1155Singleton.sol)
+[src/erc1155/ERC1155Singleton.sol](src/erc1155/ERC1155Singleton.sol)
 
 Modified ERC1155 allowing only one token per ID:
 - Saves gas by omitting balance tracking
 - Provides `ownerOf(uint256 id)` like ERC721
 - Emits transfer events for indexing
 
-### L2 Components
-
-#### `ETHRegistrar` - .eth Name Registration
-[src/L2/registrar/ETHRegistrar.sol](src/L2/registrar/ETHRegistrar.sol)
-
-Handles .eth second-level domain registrations on L2:
-
-**Features**:
-- Commit-reveal registration (frontrunning protection)
-- Configurable pricing oracle
-- Multi-token payment support (ETH, USDC, etc.)
-- Minimum registration duration
-- Referral system
-
-**Registration Flow**:
-```solidity
-// 1. Commit to name + secret
-bytes32 commitment = keccak256(abi.encode(
-    label, owner, secret, subregistry, resolver, duration, referrer
-));
-registrar.commit(commitment);
-
-// 2. Wait MIN_COMMITMENT_AGE (prevent frontrunning)
-// 3. Complete registration
-registrar.register{value: price}(
-    label, owner, duration, secret, subregistry, resolver, referrer, paymentToken
-);
-```
-
-#### `StandardRentPriceOracle` - Dynamic Pricing
-[src/L2/registrar/StandardRentPriceOracle.sol](src/L2/registrar/StandardRentPriceOracle.sol)
-
-Length-based pricing with premium decay for expired names:
-- Shorter names cost more
-- Premium starts at 100% of annual rent and decays to 0% over 21 days
-- Fiat-pegged via Chainlink oracles
-- Multi-token support
-
-#### `L2BridgeController` - Name Migration
-[src/L2/bridge/L2BridgeController.sol](src/L2/bridge/L2BridgeController.sol)
-
-Manages ejection of names from L2 to L1. Ejection is triggered by transferring the token to the bridge controller:
-```solidity
-// Prepare transfer data for ejection
-TransferData memory transferData = TransferData({
-    dnsEncodedName: LibLabel.dnsEncodeEthLabel(label),
-    owner: l1Owner,
-    subregistry: l1Subregistry,
-    resolver: l1Resolver,
-    roleBitmap: roleBitmap,
-    expires: expiryTime
-});
-
-// Transfer token to bridge controller to initiate ejection
-registry.safeTransferFrom(
-    msg.sender,
-    address(bridgeController),
-    tokenId,
-    1,
-    abi.encode(transferData)
-);
-```
-
-### L1 Components
+### Core Components
 
 #### `ETHTLDResolver` - Unified Resolution
-[src/L1/resolver/ETHTLDResolver.sol](src/L1/resolver/ETHTLDResolver.sol)
+[src/resolver/ETHTLDResolver.sol](src/resolver/ETHTLDResolver.sol)
 
-Cross-chain resolver combining three systems:
-1. **L2 Names** (via CCIP-Read): New registrations on Namechain
-2. **L1 Ejected Names**: Names moved to L1 for security
-3. **Legacy ENSv1**: Unmigrated names still on old registry
+Resolver combining ENSv2 and legacy ENSv1 resolution:
+1. **ENSv2 Names**: Names registered in the new system
+2. **Legacy ENSv1**: Unmigrated names still on old registry
 
 **Resolution Priority**:
 ```
-Ejected on L1? → Use L1 data
-  ↓ No
-Migrated to v2? → Use CCIP-Read for L2
+Exists in v2? → Use v2 data
   ↓ No
 Exists in v1? → Use legacy resolver
 ```
 
-#### `L1BridgeController` - L1 Name Management
-[src/L1/bridge/L1BridgeController.sol](src/L1/bridge/L1BridgeController.sol)
-
-Handles ejected names on L1 triggered by transferring name to bridge controller.
-
 #### Migration Controllers
-- `L1LockedMigrationController`: Handles ENSv1 → ENSv2 migration on L1 for locked names
-- `L1UnlockedMigrationController`: Handles ENSv1 → ENSv2 migration on L1 for unlocked names
+[src/migration/](src/migration/)
 
-### Cross-Chain Bridge
-
-#### `BridgeEncoderLib` - Message Format
-[src/common/bridge/libraries/BridgeEncoderLib.sol](src/common/bridge/libraries/BridgeEncoderLib.sol)
-
-Encodes/decodes cross-chain messages:
-
-**Message Types**:
-1. **EJECTION**: Transfer name from L2 to L1
-   ```solidity
-   bytes memory msg = BridgeEncoderLib.encodeEjection(
-       transferData  // owner, expiry, subregistry, resolver
-   );
-   ```
-
-2. **RENEWAL**: Sync expiry updates between chains
-   ```solidity
-   bytes memory msg = BridgeEncoderLib.encodeRenewal(tokenId, newExpiry);
-   ```
+- `LockedMigrationController`: Handles ENSv1 → ENSv2 migration for locked names
+- `UnlockedMigrationController`: Handles ENSv1 → ENSv2 migration for unlocked names
 
 ### Resolution
 
@@ -352,7 +260,7 @@ Encodes/decodes cross-chain messages:
 
 Single contract for resolving any ENS name:
 - Handles recursive registry traversal
-- Supports CCIP-Read for L2 names
+- Supports CCIP-Read for off-chain resolution
 - Wildcard resolution
 - Batch resolution
 
@@ -421,16 +329,13 @@ There are two ways to run the devnet:
 
 ### Native Local Devnet (recommended)
 
-Start a local devnet with L1 and L2 chains:
+Start a local devnet:
 
 ```sh
 bun run devnet        # runs w/last build
 ```
 
-This will start:
-
-- L1 chain at http://localhost:8545 (Chain ID: 31337)
-- L2 chain at http://localhost:8546 (Chain ID: 31338)
+This will start a local chain at http://localhost:8545 (Chain ID: 31337)
 
 ### Using Docker Compose
 
@@ -446,9 +351,7 @@ This will start:
    docker compose up -d
    ```
 
-3. The devnet will be available at:
-   - L1 Chain: http://localhost:8545 (Chain ID: 31337)
-   - L2 Chain: http://localhost:8546 (Chain ID: 31338)
+3. The devnet will be available at http://localhost:8545 (Chain ID: 31337)
 
 To view logs:
 

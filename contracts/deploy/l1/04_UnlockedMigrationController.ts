@@ -10,7 +10,7 @@ export default execute(
 
     await deploy("UnlockedMigrationController", {
       account: deployer,
-      artifact: artifacts.L1UnlockedMigrationController,
+      artifact: artifacts.UnlockedMigrationController,
       args: [nameWrapperV1.address, ethRegistry.address],
     });
   },

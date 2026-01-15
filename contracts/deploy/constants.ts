@@ -12,15 +12,12 @@ const FLAGS = {
     RENEW: 1n << 4n,
     SET_SUBREGISTRY: 1n << 8n,
     SET_RESOLVER: 1n << 12n,
-    SET_TOKEN_OBSERVER: 1n << 16n,
     BURN: 1n << 20n,
   },
-  // see: L2/ETHRegistry.sol
   ETH: {
     SET_PRICE_ORACLE: 1n << 20n,
     SET_COMMITMENT_AGES: 1n << 24n,
   },
-  // see: L2/UserRegistry.sol
   USER: {
     UPGRADE: 1n << 20n,
   },

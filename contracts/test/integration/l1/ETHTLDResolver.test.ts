@@ -92,16 +92,12 @@ async function fixture() {
     libs: { GatewayVM },
   });
   const ethResolver = await mainnetV2.deployDedicatedResolver();
-  const mockBridgeController = await chain1.viem.deployContract(
-    "MockBridgeController",
-  );
   const ethTLDResolver = await chain1.viem.deployContract(
     "ETHTLDResolver",
     [
       mainnetV1.nameWrapper.address,
       mainnetV1.batchGatewayProvider.address,
       mainnetV2.ethRegistry.address,
-      mockBridgeController.address,
       ethResolver.address,
       verifierAddress,
       namechain.datastore.address,
@@ -117,7 +113,6 @@ async function fixture() {
     ethTLDResolver,
     ethResolver,
     mainnetV1,
-    mockBridgeController,
     mainnetV2,
     namechain,
     gateway,
@@ -377,123 +372,6 @@ describe("ETHTLDResolver", () => {
         const [res] = makeResolutions(kp);
         await F.mainnetV1.setupName(kp);
         await F.mainnetV1.publicResolver.write.multicall([[res.write]]);
-        await sync();
-        const [answer, resolver] =
-          await F.mainnetV2.universalResolver.read.resolve([
-            dnsEncodeName(kp.name),
-            res.call,
-          ]);
-        expectVar({ resolver }).toEqualAddress(F.ethTLDResolver.address);
-        res.expect(answer);
-      });
-    }
-  });
-
-  describe("migrating to L1", () => {
-    for (const name of ethNames) {
-      it(name, async () => {
-        const F = await loadFixture();
-        const kp: KnownProfile = {
-          name,
-          addresses: [{ coinType: COIN_TYPE_ETH, value: testAddress }],
-        };
-        const [res] = makeResolutions(kp);
-        await F.mainnetV1.setupName(kp);
-        await F.mainnetV1.publicResolver.write.multicall([[res.write]]);
-        const label2LD = getLabelAt(name, -2);
-        await expect(
-          F.ethTLDResolver.read.isActiveRegistrationV1([labelhash(label2LD)]),
-          "active.before",
-        ).resolves.toStrictEqual(true);
-        // "burn" for post-migration state
-        await F.mainnetV1.ethRegistrar.write.safeTransferFrom([
-          F.mainnetV1.walletClient.account.address,
-          F.mockBridgeController.address,
-          BigInt(labelhash(label2LD)),
-        ]);
-        // setup post-migration state
-        const { dedicatedResolver } = await F.mainnetV2.setupName({ name });
-        await dedicatedResolver.write.multicall([[res.writeDedicated]]);
-        await expect(
-          F.ethTLDResolver.read.isActiveRegistrationV1([labelhash(label2LD)]),
-          "active.after",
-        ).resolves.toStrictEqual(false);
-        const [answer, resolver] =
-          await F.mainnetV2.universalResolver.read.resolve([
-            dnsEncodeName(kp.name),
-            res.call,
-          ]);
-        expectVar({ resolver }).toEqualAddress(dedicatedResolver.address);
-        res.expect(answer);
-      });
-    }
-  });
-
-  describe("migrating to L2", () => {
-    for (const name of ethNames) {
-      it(name, async () => {
-        const F = await loadFixture();
-        const kp: KnownProfile = {
-          name,
-          addresses: [{ coinType: COIN_TYPE_ETH, value: testAddress }],
-        };
-        const [res] = makeResolutions(kp);
-        await F.mainnetV1.setupName(kp);
-        await F.mainnetV1.publicResolver.write.multicall([[res.write]]);
-        const label2LD = getLabelAt(name, -2);
-        await expect(
-          F.ethTLDResolver.read.isActiveRegistrationV1([labelhash(label2LD)]),
-          "active.before",
-        ).resolves.toStrictEqual(true);
-        // "burn" for post-migration state
-        await F.mainnetV1.ethRegistrar.write.safeTransferFrom([
-          F.mainnetV1.walletClient.account.address,
-          F.mockBridgeController.address,
-          BigInt(labelhash(label2LD)),
-        ]);
-        // setup faux premigrated state
-        await F.namechain.setupName({
-          name: `${label2LD}.eth`,
-          resolverAddress: toHex(1, { size: 20 }),
-        });
-        await sync();
-        await expect(
-          F.ethTLDResolver.read.isActiveRegistrationV1([labelhash(label2LD)]),
-          "active.after",
-        ).resolves.toStrictEqual(false);
-        const [answer, resolver] =
-          await F.mainnetV2.universalResolver.read.resolve([
-            dnsEncodeName(kp.name),
-            res.call,
-          ]);
-        expectVar({ resolver }).toEqualAddress(F.ethTLDResolver.address);
-        res.expect(answer);
-      });
-    }
-  });
-
-  describe("on L2", () => {
-    for (const name of ethNames) {
-      it(name, async () => {
-        const F = await loadFixture();
-        const kp: KnownProfile = {
-          name,
-          addresses: [{ coinType: COIN_TYPE_ETH, value: testAddress }],
-        };
-        const [res] = makeResolutions(kp);
-        await F.mainnetV1.setupName(kp);
-        const tokenId = BigInt(labelhash(getLabelAt(kp.name, -2)));
-        await F.mainnetV1.ethRegistrar.write.safeTransferFrom([
-          F.mainnetV1.walletClient.account.address,
-          F.mockBridgeController.address,
-          tokenId,
-        ]);
-        const available = await F.mainnetV1.ethRegistrar.read.available([
-          tokenId,
-        ]);
-        expectVar({ available }).toStrictEqual(false);
-        const { dedicatedResolver } = await F.namechain.setupName({ name });
-        await dedicatedResolver.write.multicall([[res.writeDedicated]]);
         await sync();
         const [answer, resolver] =
           await F.mainnetV2.universalResolver.read.resolve([

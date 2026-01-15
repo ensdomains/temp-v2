@@ -1117,7 +1117,7 @@ export async function testNames(env: CrossChainEnvironment) {
     "wallet.sub1.sub2.parent.eth",
   );
 
-  // Change roles on changerole.eth - grant ROLE_SET_RESOLVER to user, revoke ROLE_SET_TOKEN_OBSERVER
+  // Change roles on changerole.eth - grant ROLE_SET_RESOLVER to user
   const [changeRoleTokenId] =
     await env.l2.contracts.ETHRegistry.read.getNameData(["changerole"]);
   const grantTx = await env.waitFor(env.l2.contracts.ETHRegistry.write.grantRoles(
@@ -1129,16 +1129,6 @@ export async function testNames(env: CrossChainEnvironment) {
     { account: env.namedAccounts.owner },
   ));
   await trackGas("grantRoles(changerole)", grantTx.receipt);
-
-  const revokeTx = await env.waitFor(env.l2.contracts.ETHRegistry.write.revokeRoles(
-    [
-      changeRoleTokenId,
-      ROLES.OWNER.EAC.SET_TOKEN_OBSERVER,
-      env.namedAccounts.user.address,
-    ],
-    { account: env.namedAccounts.owner },
-  ));
-  await trackGas("revokeRoles(changerole)", revokeTx.receipt);
 
   // Link sub1.sub2.parent.eth to parent.eth with different label (creates linked.parent.eth with shared children)
   // Now wallet.linked.parent.eth and wallet.sub1.sub2.parent.eth will be the same token

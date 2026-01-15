@@ -19,9 +19,6 @@ export default execute(
     const ethRegistry =
       get<(typeof artifacts.PermissionedRegistry)["abi"]>("ETHRegistry");
 
-    const bridgeController =
-      get<(typeof artifacts.L1BridgeController)["abi"]>("BridgeController");
-
     const verifiableFactory =
       get<(typeof artifacts.VerifiableFactory)["abi"]>("VerifiableFactory");
 
@@ -66,7 +63,6 @@ export default execute(
         nameWrapper.address,
         batchGatewayProvider.address,
         ethRegistry.address,
-        bridgeController.address,
         ethSelfResolver.address,
         args.verifierAddress,
         args.l2Deploy.deployments.RegistryDatastore.address,
@@ -86,7 +82,6 @@ export default execute(
       "NameWrapper",
       "BatchGatewayProvider",
       "ETHRegistry",
-      "BridgeController",
       "VerifiableFactory",
       "DedicatedResolver",
     ],

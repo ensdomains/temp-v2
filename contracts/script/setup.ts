@@ -80,8 +80,8 @@ const l1Contracts = {
   DefaultReverseRegistrar: artifacts.DefaultReverseRegistrar.abi,
   DefaultReverseResolver: artifacts.DefaultReverseResolver.abi,
   //
-  UnlockedMigrationController: artifacts.L1UnlockedMigrationController.abi,
-  LockedMigrationController: artifacts.L1LockedMigrationController.abi,
+  UnlockedMigrationController: artifacts.UnlockedMigrationController.abi,
+  LockedMigrationController: artifacts.LockedMigrationController.abi,
   MigratedWrappedNameRegistryImpl: artifacts.MigratedWrappedNameRegistry.abi,
   //
   UniversalResolverV2: artifacts.UniversalResolverV2.abi,

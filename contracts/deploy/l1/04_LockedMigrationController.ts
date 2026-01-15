@@ -17,7 +17,7 @@ export default execute(
 
     await deploy("LockedMigrationController", {
       account: deployer,
-      artifact: artifacts.L1LockedMigrationController,
+      artifact: artifacts.LockedMigrationController,
       args: [
         nameWrapperV1.address,
         ethRegistry.address,
