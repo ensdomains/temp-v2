@@ -17,13 +17,8 @@ export default execute(
     const ethRegistry =
       get<(typeof artifacts.PermissionedRegistry)["abi"]>("ETHRegistry");
 
-<<<<<<< Updated upstream:contracts/deploy/l1/04_ETHTLDResolver.ts
-    const bridgeController =
-      get<(typeof artifacts.L1BridgeController)["abi"]>("BridgeController");
-=======
     const registryDatastore =
       get<(typeof artifacts.RegistryDatastore)["abi"]>("RegistryDatastore");
->>>>>>> Stashed changes:contracts/deploy/04_ETHTLDResolver.ts
 
     const verifiableFactory =
       get<(typeof artifacts.VerifiableFactory)["abi"]>("VerifiableFactory");
@@ -69,7 +64,6 @@ export default execute(
         nameWrapper.address,
         batchGatewayProvider.address,
         ethRegistry.address,
-        bridgeController.address,
         ethSelfResolver.address,
         args?.verifierAddress ?? "0x0000000000000000000000000000000000000000",
         registryDatastore.address,
@@ -89,11 +83,7 @@ export default execute(
       "NameWrapper",
       "BatchGatewayProvider",
       "ETHRegistry",
-<<<<<<< Updated upstream:contracts/deploy/l1/04_ETHTLDResolver.ts
-      "BridgeController",
-=======
       "RegistryDatastore",
->>>>>>> Stashed changes:contracts/deploy/04_ETHTLDResolver.ts
       "VerifiableFactory",
       "DedicatedResolver",
     ],
