@@ -15,7 +15,4 @@ library RegistryRolesLib {
     uint256 internal constant ROLE_SET_RESOLVER_ADMIN = ROLE_SET_RESOLVER << 128;
 
     uint256 internal constant ROLE_CAN_TRANSFER_ADMIN = (1 << 16) << 128;
-
-    uint256 internal constant ROLE_UNREGISTER = 1 << 20;
-    uint256 internal constant ROLE_UNREGISTER_ADMIN = ROLE_UNREGISTER << 128;
 }

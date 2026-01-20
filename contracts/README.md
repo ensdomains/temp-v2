@@ -104,7 +104,6 @@ In registry contracts, EAC is used with these specific behaviors:
 | `ROLE_RENEW`              | 4            | 132                | Can renew name registrations                                           |
 | `ROLE_SET_SUBREGISTRY`    | 8            | 136                | Can change subregistry addresses                                       |
 | `ROLE_SET_RESOLVER`       | 12           | 140                | Can change the resolver address                                        |
-| `ROLE_UNREGISTER`         | 20           | 148                | Can unregister (delete) name registrations                             |
 | `ROLE_CAN_TRANSFER_ADMIN` | -            | 144                | Auto-granted to new name owner. Revoking this creates a soulbound NFT. |
 
 **Note**: `ROLE_REGISTRAR` is a root-only role since creating new subnames has no logical resource-specific equivalent (the resource doesn't exist yet).

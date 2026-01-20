@@ -2,7 +2,6 @@ import {
   type Address,
   type TransactionReceipt,
   decodeFunctionResult,
-  encodeAbiParameters,
   encodeFunctionData,
   getContract,
   namehash,
@@ -804,95 +803,6 @@ export async function changeRole(
   console.log(`TokenId changed from ${tokenId} to ${newTokenId}`);
 }
 
-// Bridge (eject) a name from L2 to L1 and update its text record
-export async function bridgeName(
-  env: CrossChainEnvironment,
-  name: string,
-  account = env.namedAccounts.owner,
-) {
-  console.log(`\nBridging ${name} from L2 to L1...`);
-
-  const { label } = parseName(name);
-
-  // Get name data from L2
-  const [tokenId, entry] = await env.l2.contracts.ETHRegistry.read.getNameData([
-    label,
-  ]);
-  const owner = await env.l2.contracts.ETHRegistry.read.ownerOf([tokenId]);
-
-  console.log(`TokenId: ${tokenId}`);
-  console.log(`Owner: ${owner}`);
-  console.log(`L2 Resolver: ${entry.resolver}`);
-
-  // Step 1: Deploy a new resolver on L1 FIRST (before bridging)
-  console.log(`Deploying new resolver on L1...`);
-  const l1Resolver = await env.l1.deployDedicatedResolver({ account });
-  console.log(`✓ Resolver deployed at ${l1Resolver.address}`);
-
-  // DNS encode the label (use dnsEncodeName utility)
-  const dnsEncodedName = dnsEncodeName(name);
-
-  // Encode TransferData struct - use the L1 resolver we just deployed
-  const encodedTransferData = encodeAbiParameters(
-    [
-      {
-        name: "transferData",
-        type: "tuple",
-        components: [
-          { name: "dnsEncodedName", type: "bytes" },
-          { name: "owner", type: "address" },
-          { name: "subregistry", type: "address" },
-          { name: "resolver", type: "address" },
-          { name: "roleBitmap", type: "uint256" },
-          { name: "expires", type: "uint64" },
-        ],
-      },
-    ],
-    [
-      {
-        dnsEncodedName,
-        owner: account.address,
-        subregistry: entry.subregistry,
-        resolver: l1Resolver.address, // Use L1 resolver instead of L2 resolver
-        roleBitmap: ROLES.ALL,
-        expires: entry.expiry,
-      },
-    ],
-  );
-
-  // Step 2: Transfer name to L2BridgeController (this initiates ejection)
-  await env.waitFor(
-    env.l2.contracts.ETHRegistry.write.safeTransferFrom(
-      [
-        account.address,
-        env.l2.contracts.BridgeController.address,
-        tokenId,
-        1n,
-        encodedTransferData,
-      ],
-      { account },
-    ),
-  );
-
-  console.log(`✓ Name ejected from L2`);
-
-  // Step 3: Simulate bridge message delivery
-  // In real scenario, this would be handled by the bridge infrastructure
-  // For testing, we manually call the L1 bridge controller
-
-  console.log(`✓ Name registered on L1`);
-
-  // Step 4: Set text record on the L1 resolver (DedicatedResolver only takes key and value)
-  await l1Resolver.write.setText(
-    ["description", `${label}.eth (bridged to L1)`],
-    { account },
-  );
-
-  console.log(
-    `✓ Updated text record on L1: Default test name: ${label}.eth (bridged to L1)`,
-  );
-}
-
 // Register default test names on L2
 export async function registerTestNames(
   env: CrossChainEnvironment,
@@ -1057,7 +967,6 @@ export async function testNames(env: CrossChainEnvironment) {
       "newowner",
       "renew",
       "parent",
-      "bridge",
       "changerole",
     ],
     { trackGas: true },
@@ -1142,15 +1051,11 @@ export async function testNames(env: CrossChainEnvironment) {
     "renew.eth",
     "reregister.eth",
     "parent.eth",
-    "bridge.eth",
     "changerole.eth",
     ...createdSubnames,
     "linked.parent.eth",
     "wallet.linked.parent.eth", // Should also be same as wallet.sub1.sub2.parent.eth
   ];
-
-  // Bridge bridge.eth from L2 to L1
-  await bridgeName(env, "bridge.eth");
 
   await showName(env, allNames);
 

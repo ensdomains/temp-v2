@@ -64,10 +64,6 @@ interface IStandardRegistry is IRegistry {
     /// @param newExpiry The new expiration.
     function renew(uint256 anyId, uint64 newExpiry) external;
 
-    /// @notice Unregister name, inactivate token, and leave registry and resolver unchanged.
-    /// @param anyId The labelhash, token ID, or resource.
-    function unregister(uint256 anyId) external;
-
     /// @notice Change registry of name.
     /// @param anyId The labelhash, token ID, or resource.
     /// @param registry The new registry.

@@ -184,8 +184,7 @@ contract UnlockedMigrationControllerTest is Test, ERC1155Holder, ERC721Holder {
         // Grant necessary roles to the migration controller
         registry.grantRootRoles(
             RegistryRolesLib.ROLE_REGISTRAR |
-                RegistryRolesLib.ROLE_RENEW |
-                RegistryRolesLib.ROLE_UNREGISTER,
+                RegistryRolesLib.ROLE_RENEW,
             address(migrationController)
         );
 

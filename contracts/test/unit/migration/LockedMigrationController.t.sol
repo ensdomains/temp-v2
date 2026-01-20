@@ -132,7 +132,7 @@ contract LockedMigrationControllerTest is Test, ERC1155Holder {
 
         // Grant controller permission to register names
         registry.grantRootRoles(
-            RegistryRolesLib.ROLE_REGISTRAR | RegistryRolesLib.ROLE_UNREGISTER,
+            RegistryRolesLib.ROLE_REGISTRAR,
             address(controller)
         );
 

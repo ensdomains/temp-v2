@@ -53,19 +53,6 @@ contract PermissionedRegistry is
     // Implementation
     ////////////////////////////////////////////////////////////////////////
 
-    /// @inheritdoc IStandardRegistry
-    function unregister(uint256 anyId) external override {
-        (uint256 tokenId, IRegistryDatastore.Entry memory entry) = _checkExpiryAndTokenRoles(
-            anyId,
-            RegistryRolesLib.ROLE_UNREGISTER
-        );
-        entry.expiry = 0;
-        // registry and resolver are not cleared
-        // token is not burned
-        DATASTORE.setEntry(tokenId, entry);
-        emit ExpiryUpdated(tokenId, 0, _msgSender());
-    }
-
     function setSubregistry(uint256 anyId, IRegistry registry) external override {
         (uint256 tokenId, IRegistryDatastore.Entry memory entry) = _checkExpiryAndTokenRoles(
             anyId,

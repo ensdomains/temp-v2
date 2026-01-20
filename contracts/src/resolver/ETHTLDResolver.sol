@@ -35,11 +35,8 @@ import {
 import {GatewayRequest, EvalFlag} from "@unruggable/gateways/contracts/GatewayRequest.sol";
 
 import {IPermissionedRegistry} from "../registry/interfaces/IPermissionedRegistry.sol";
-import {IRegistry} from "../registry/interfaces/IRegistry.sol";
-import {IRegistryDatastore} from "../registry/interfaces/IRegistryDatastore.sol";
 import {DedicatedResolverLib} from "./libraries/DedicatedResolverLib.sol";
 import {LibLabel} from "../utils/LibLabel.sol";
-import {LibRegistry} from "../universalResolver/libraries/LibRegistry.sol";
 
 /// @notice Resolver that performs ".eth" resolutions for Namechain (via gateway) or V1 (via fallback).
 ///
@@ -47,8 +44,7 @@ import {LibRegistry} from "../universalResolver/libraries/LibRegistry.sol";
 /// 1. If there is an active V1 registration (unmigrated), resolve using V1 Registry.
 /// 2. Otherwise, resolve using Namechain.
 /// 3. If Namechain resolver is 0x1 (pre-migration), use V1.
-/// 4. If Namechain resolver is 0x2 (post-ejection), use V2 on Mainnet (w/expiry circumvention).
-/// 5. If no resolver is found, reverts `UnreachableName`.
+/// 4. If no resolver is found, reverts `UnreachableName`.
 ///
 ///                       *** Mainnet (L1) ***                |                *** Namechain (L2) ***
 ///                                                           |
@@ -78,8 +74,7 @@ contract ETHTLDResolver is
 
     enum NameState {
         NAMECHAIN,
-        PRE_MIGRATION, // = address(0x1)
-        POST_EJECTION //  = address(0x2)
+        PRE_MIGRATION // = address(0x1)
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -521,18 +516,6 @@ contract ETHTLDResolver is
     ) internal view returns (address resolver) {
         if (state == NameState.PRE_MIGRATION) {
             (resolver, , ) = RegistryUtils.findResolver(NAME_WRAPPER.ens(), name, 0);
-        } else if (state == NameState.POST_EJECTION) {
-            (, , uint256 offset, ) = NameCoder.matchSuffix(name, 0, NameCoder.ETH_NODE);
-            (string memory label, ) = NameCoder.extractLabel(name, offset);
-            // circumvent ETH_REGISTRY.getResolver() since name was unregistered()
-            (, IRegistryDatastore.Entry memory entry) = ETH_REGISTRY.getNameData(label);
-            (, resolver) = LibRegistry.findResolverFromParent(
-                name,
-                0,
-                offset,
-                IRegistry(entry.subregistry),
-                entry.resolver
-            );
         }
         if (resolver == address(this)) {
             resolver = address(0);

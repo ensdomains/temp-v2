@@ -528,69 +528,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         registry.renew(tokenId, newExpiry);
     }
 
-    function test_unregister() external {
-        uint256 tokenId = registry.register(
-            testLabel,
-            user1,
-            testRegistry,
-            testResolver,
-            EACBaseRolesLib.ALL_ROLES,
-            _after(86400)
-        );
-        vm.expectEmit(true, false, false, true);
-        emit IRegistry.ExpiryUpdated(tokenId, 0, user1);
-        vm.prank(user1);
-        registry.unregister(tokenId);
-
-        vm.assertEq(registry.ownerOf(tokenId), address(0), "owner");
-        vm.assertEq(registry.getResolver(testLabel), address(0), "getResolver");
-        vm.assertEq(address(registry.getSubregistry(testLabel)), address(0), "getRegistry");
-
-        vm.assertEq(registry.latestOwnerOf(tokenId), user1, "latest");
-        IRegistryDatastore.Entry memory entry = registry.getEntry(tokenId);
-        vm.assertEq(entry.expiry, 0, "expiry");
-        vm.assertEq(entry.resolver, testResolver, "resolver");
-        vm.assertEq(address(entry.subregistry), address(testRegistry), "registry");
-
-        assertFalse(
-            registry.hasRoles(registry.getResource(tokenId), EACBaseRolesLib.ALL_ROLES, user1),
-            "roles"
-        );
-    }
-
-    function test_unregister_admin() external {
-        uint256 tokenId = registry.register(
-            testLabel,
-            user1,
-            testRegistry,
-            testResolver,
-            DEFAULT_ROLE_BITMAP,
-            _after(86400)
-        );
-        registry.unregister(tokenId);
-    }
-
-    function test_unregister_noRole() public {
-        uint256 tokenId = registry.register(
-            testLabel,
-            user1,
-            testRegistry,
-            testResolver,
-            DEFAULT_ROLE_BITMAP,
-            _after(86400)
-        );
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IEnhancedAccessControl.EACUnauthorizedAccountRoles.selector,
-                registry.getResource(tokenId),
-                RegistryRolesLib.ROLE_UNREGISTER,
-                user1
-            )
-        );
-        vm.prank(user1);
-        registry.unregister(tokenId);
-    }
-
     function test_expired_name_has_no_owner() public {
         uint64 expiry = _after(100);
         uint256 tokenId = registry.register(
@@ -1362,8 +1299,7 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
 
         // Query for multiple roles where only SET_RESOLVER has assignees
         uint256 queryBitmap = RegistryRolesLib.ROLE_SET_RESOLVER |
-            RegistryRolesLib.ROLE_RENEW |
-            RegistryRolesLib.ROLE_UNREGISTER;
+            RegistryRolesLib.ROLE_RENEW;
         (uint256 counts, ) = registry.getAssigneeCount(tokenId, queryBitmap);
 
         // Only SET_RESOLVER should have 1 assignee
@@ -1410,7 +1346,7 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         );
         registry.grantRoles(
             resourceId,
-            RegistryRolesLib.ROLE_RENEW | RegistryRolesLib.ROLE_UNREGISTER,
+            RegistryRolesLib.ROLE_RENEW | RegistryRolesLib.ROLE_SET_SUBREGISTRY,
             user3
         );
 
@@ -1420,18 +1356,18 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         // Query for all three roles
         uint256 queryBitmap = RegistryRolesLib.ROLE_SET_RESOLVER |
             RegistryRolesLib.ROLE_RENEW |
-            RegistryRolesLib.ROLE_UNREGISTER;
+            RegistryRolesLib.ROLE_SET_SUBREGISTRY;
         (uint256 counts, ) = registry.getAssigneeCount(currentTokenId, queryBitmap);
 
         // user1: SET_RESOLVER
         // user2: SET_RESOLVER, RENEW
-        // user3: RENEW, BURN
+        // user3: RENEW, SET_SUBREGISTRY
         // SET_RESOLVER: 2 assignees -> 2 at bit position of ROLE_SET_RESOLVER
         // RENEW: 2 assignees -> 2 at bit position of ROLE_RENEW
-        // BURN: 1 assignee -> 1 at bit position of ROLE_UNREGISTER
+        // SET_SUBREGISTRY: 1 assignee -> 1 at bit position of ROLE_SET_SUBREGISTRY
         uint256 expectedCount = (2 * RegistryRolesLib.ROLE_SET_RESOLVER) |
             (2 * RegistryRolesLib.ROLE_RENEW) |
-            (1 * RegistryRolesLib.ROLE_UNREGISTER);
+            (1 * RegistryRolesLib.ROLE_SET_SUBREGISTRY);
         assertEq(counts, expectedCount, "Should have correct counts for all roles");
     }
 
@@ -1566,8 +1502,8 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
             _after(86400)
         );
 
-        // Use a role that doesn't exist in the registry roles
-        uint256 nonexistentRole = RegistryRolesLib.ROLE_UNREGISTER; // Use BURN role which won't be assigned during default registration
+        // Use a role that wasn't assigned during default registration
+        uint256 nonexistentRole = RegistryRolesLib.ROLE_RENEW; // RENEW role which won't be assigned during default registration
         (uint256 counts, ) = registry.getAssigneeCount(tokenId, nonexistentRole);
 
         assertEq(counts, 0, "Should have 0 counts for nonexistent role");
@@ -1713,7 +1649,7 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         uint32 tokenVersionId1 = _tokenVersionId(tokenId1);
 
         // Second regeneration
-        registry.grantRoles(resourceId, RegistryRolesLib.ROLE_UNREGISTER, user3);
+        registry.grantRoles(resourceId, RegistryRolesLib.ROLE_SET_SUBREGISTRY, user3);
         uint256 tokenId2 = registry.getTokenId(resourceId);
         uint32 tokenVersionId2 = _tokenVersionId(tokenId2);
 
@@ -1755,7 +1691,7 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
 
         // Trigger some regenerations to increment version
         registry.grantRoles(resourceId, RegistryRolesLib.ROLE_RENEW, user2);
-        registry.grantRoles(resourceId, RegistryRolesLib.ROLE_UNREGISTER, user2);
+        registry.grantRoles(resourceId, RegistryRolesLib.ROLE_SET_SUBREGISTRY, user2);
 
         uint256 preExpiryTokenId = registry.getTokenId(resourceId);
         uint32 preExpiryTokenVersionId = _tokenVersionId(preExpiryTokenId);
@@ -2145,21 +2081,6 @@ contract PermissionedRegistryTest is Test, ERC1155Holder {
         );
         vm.prank(user1);
         registry.safeBatchTransferFrom(user1, user2, tokenIds, amounts, "");
-    }
-
-    function test_unregister_does_not_require_role_can_transfer_admin() public {
-        // Register a name without ROLE_CAN_TRANSFER_ADMIN but with ROLE_UNREGISTER
-        uint256 tokenId = registry.register(
-            testLabel,
-            user1,
-            testRegistry,
-            testResolver,
-            RegistryRolesLib.ROLE_UNREGISTER,
-            _after(86400)
-        );
-        vm.prank(user1);
-        registry.unregister(tokenId);
-        assertEq(registry.ownerOf(tokenId), address(0));
     }
 
     function test_mint_does_not_require_role_can_transfer_admin() public {

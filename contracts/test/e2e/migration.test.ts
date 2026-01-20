@@ -70,7 +70,7 @@ describe("Migration", () => {
     const expiry = await env.l1.contracts.ETHRegistrarV1.read.nameExpires([
       unwrappedTokenId,
     ]);
-    // ensure V1 has ejected token
+    // ensure V2 has a placeholder registration that will be overwritten during migration
     await env.l2.contracts.ETHRegistry.write.register([
       label,
       env.l2.contracts.BridgeController.address,
