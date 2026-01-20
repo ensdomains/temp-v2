@@ -44,8 +44,7 @@ import {DedicatedResolverLib} from "./libraries/DedicatedResolverLib.sol";
 /// 0. Mainnet ".eth" resolutions do not reach this resolver unless set directly or there are no resolvers.
 /// 1. If there is an active V1 registration (unmigrated), resolve using V1 Registry.
 /// 2. Otherwise, resolve using Namechain.
-/// 3. If Namechain resolver is 0x1 (pre-migration), use V1.
-/// 4. If no resolver is found, reverts `UnreachableName`.
+/// 3. If no resolver is found, reverts `UnreachableName`.
 ///
 ///                       *** Mainnet (L1) ***                |                *** Namechain (L2) ***
 ///                                                           |
@@ -74,8 +73,7 @@ contract ETHTLDResolver is
     ////////////////////////////////////////////////////////////////////////
 
     enum NameState {
-        NAMECHAIN,
-        PRE_MIGRATION // = address(0x1)
+        NAMECHAIN
     }
 
     ////////////////////////////////////////////////////////////////////////
@@ -232,21 +230,6 @@ contract ETHTLDResolver is
         );
     }
 
-    /// @notice CCIP-Read callback for `getResolver()`.
-    function getResolverCallback(
-        bytes[] calldata values,
-        uint8 /*exitCode*/,
-        bytes calldata name
-    ) external view returns (address resolver, bool offchain) {
-        NameState state = _nameStateFrom(values[1]);
-        if (state == NameState.NAMECHAIN) {
-            resolver = address(uint160(uint256(bytes32(values[1]))));
-            offchain = true;
-        } else {
-            resolver = _determineInflightResolver(name, state);
-        }
-    }
-
     /// @notice CCIP-Read callback for `resolve()`.
     ///
     /// @param values The outputs for `GatewayRequest`.
@@ -258,24 +241,13 @@ contract ETHTLDResolver is
         bytes[] calldata values,
         uint8 exitCode,
         bytes calldata extraData
-    ) external view returns (bytes memory) {
+    ) external pure returns (bytes memory) {
         (bytes memory name, bool multi, bytes[] memory m) = abi.decode(
             extraData,
             (bytes, bool, bytes[])
         );
         if (exitCode == _EXIT_CODE_NO_RESOLVER) {
-            address resolver = _determineInflightResolver(name, _nameStateFrom(values[1]));
-            if (address(resolver) == address(0)) {
-                revert UnreachableName(name);
-            }
-            callResolver(
-                resolver,
-                name,
-                multi ? abi.encodeCall(IMulticallable.multicall, (m)) : m[0],
-                false,
-                "",
-                BATCH_GATEWAY_PROVIDER.gateways()
-            );
+            revert UnreachableName(name);
         }
         bytes memory defaultAddress = values[m.length]; // stored at end
         if (multi) {
@@ -286,6 +258,16 @@ contract ETHTLDResolver is
         } else {
             return _prepareResponse(m[0], values[0], defaultAddress);
         }
+    }
+
+    /// @notice CCIP-Read callback for `getResolver()`.
+    function getResolverCallback(
+        bytes[] calldata values,
+        uint8 /*exitCode*/,
+        bytes calldata /*name*/
+    ) external pure returns (address resolver, bool offchain) {
+        resolver = address(uint160(uint256(bytes32(values[1]))));
+        offchain = true;
     }
 
     /// @dev Determine if actively registered on V1.
@@ -508,25 +490,6 @@ contract ETHTLDResolver is
                 resolver = address(0);
             }
         }
-    }
-
-    /// @dev Determine underlying resolver while `name` is inflight to Namechain.
-    function _determineInflightResolver(
-        bytes memory name,
-        NameState state
-    ) internal view returns (address resolver) {
-        if (state == NameState.PRE_MIGRATION) {
-            (resolver, , ) = RegistryUtils.findResolver(NAME_WRAPPER.ens(), name, 0);
-        }
-        if (resolver == address(this)) {
-            resolver = address(0);
-        }
-    }
-
-    /// @dev Map an abi-encoded address from `GatewayRequest` to a `NameState`.
-    function _nameStateFrom(bytes memory value) internal pure returns (NameState) {
-        uint256 i = uint256(bytes32(value));
-        return i > uint256(type(NameState).max) ? NameState.NAMECHAIN : NameState(i);
     }
 
     /// @dev Prepare response based on the request.
