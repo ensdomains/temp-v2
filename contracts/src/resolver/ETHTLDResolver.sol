@@ -35,8 +35,9 @@ import {
 import {GatewayRequest, EvalFlag} from "@unruggable/gateways/contracts/GatewayRequest.sol";
 
 import {IPermissionedRegistry} from "../registry/interfaces/IPermissionedRegistry.sol";
-import {DedicatedResolverLib} from "./libraries/DedicatedResolverLib.sol";
 import {LibLabel} from "../utils/LibLabel.sol";
+
+import {DedicatedResolverLib} from "./libraries/DedicatedResolverLib.sol";
 
 /// @notice Resolver that performs ".eth" resolutions for Namechain (via gateway) or V1 (via fallback).
 ///

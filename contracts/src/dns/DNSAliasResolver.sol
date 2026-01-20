@@ -11,9 +11,7 @@ import {IERC7996} from "@ens/contracts/utils/IERC7996.sol";
 import {NameCoder} from "@ens/contracts/utils/NameCoder.sol";
 import {ERC165} from "@openzeppelin/contracts/utils/introspection/ERC165.sol";
 
-import {
-    ResolverProfileRewriterLib
-} from "../resolver/libraries/ResolverProfileRewriterLib.sol";
+import {ResolverProfileRewriterLib} from "../resolver/libraries/ResolverProfileRewriterLib.sol";
 import {LibRegistry, IRegistry} from "../universalResolver/libraries/LibRegistry.sol";
 
 /// @notice Gasless DNSSEC resolver that forwards to another name.

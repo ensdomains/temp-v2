@@ -10,9 +10,13 @@ import {ERC1967Utils} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Utils.s
 import {IERC1155Receiver} from "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 
-import {MigrationData} from "../migration/types/MigrationTypes.sol";
 import {UnauthorizedCaller} from "../CommonErrors.sol";
 import {IHCAFactoryBasic} from "../hca/interfaces/IHCAFactoryBasic.sol";
+import {LockedNamesLib} from "../migration/libraries/LockedNamesLib.sol";
+import {ParentNotMigrated, LabelNotMigrated} from "../migration/MigrationErrors.sol";
+import {MigrationData} from "../migration/types/MigrationTypes.sol";
+
+import {IMigratedWrappedNameRegistry} from "./interfaces/IMigratedWrappedNameRegistry.sol";
 import {IPermissionedRegistry} from "./interfaces/IPermissionedRegistry.sol";
 import {IRegistry} from "./interfaces/IRegistry.sol";
 import {IRegistryDatastore} from "./interfaces/IRegistryDatastore.sol";
@@ -20,10 +24,6 @@ import {IRegistryMetadata} from "./interfaces/IRegistryMetadata.sol";
 import {IStandardRegistry} from "./interfaces/IStandardRegistry.sol";
 import {RegistryRolesLib} from "./libraries/RegistryRolesLib.sol";
 import {PermissionedRegistry} from "./PermissionedRegistry.sol";
-import {LockedNamesLib} from "../migration/libraries/LockedNamesLib.sol";
-import {ParentNotMigrated, LabelNotMigrated} from "../migration/MigrationErrors.sol";
-
-import {IMigratedWrappedNameRegistry} from "./interfaces/IMigratedWrappedNameRegistry.sol";
 
 /**
  * @title MigratedWrappedNameRegistry

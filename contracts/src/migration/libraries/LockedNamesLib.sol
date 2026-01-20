@@ -15,10 +15,10 @@ import {
 } from "@ens/contracts/wrapper/INameWrapper.sol";
 import {VerifiableFactory} from "@ensdomains/verifiable-factory/VerifiableFactory.sol";
 
-import {RegistryRolesLib} from "../../registry/libraries/RegistryRolesLib.sol";
 import {
     IMigratedWrappedNameRegistry
 } from "../../registry/interfaces/IMigratedWrappedNameRegistry.sol";
+import {RegistryRolesLib} from "../../registry/libraries/RegistryRolesLib.sol";
 
 /**
  * @title LockedNamesLib
