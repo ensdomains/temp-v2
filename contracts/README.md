@@ -249,23 +249,6 @@ Modified ERC1155 allowing only one token per ID:
 
 ### Core Components
 
-#### `ETHTLDResolver` - Unified Resolution
-
-[src/resolver/ETHTLDResolver.sol](src/resolver/ETHTLDResolver.sol)
-
-Resolver combining ENSv2 and legacy ENSv1 resolution:
-
-1. **ENSv2 Names**: Names registered in the new system
-2. **Legacy ENSv1**: Unmigrated names still on old registry
-
-**Resolution Priority**:
-
-```
-Exists in v2? → Use v2 data
-  ↓ No
-Exists in v1? → Use legacy resolver
-```
-
 #### Migration Controllers
 
 [src/migration/](src/migration/)

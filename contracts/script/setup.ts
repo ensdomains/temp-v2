@@ -75,8 +75,6 @@ const contracts = {
   RootRegistry: artifacts.PermissionedRegistry.abi,
   ETHReverseRegistrar: artifacts.L2ReverseRegistrar.abi,
   ETHReverseResolver: artifacts.ETHReverseResolver.abi,
-  ETHSelfResolver: artifacts.DedicatedResolver.abi,
-  ETHTLDResolver: artifacts.ETHTLDResolver.abi,
   DNSTLDResolver: artifacts.DNSTLDResolver.abi,
   DNSTXTResolver: artifacts.DNSTXTResolver.abi,
   DNSAliasResolver: artifacts.DNSAliasResolver.abi,

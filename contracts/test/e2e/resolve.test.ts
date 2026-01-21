@@ -1,11 +1,5 @@
-import { beforeAll, describe, it } from "bun:test";
-import {
-  type Address,
-  getAddress,
-  labelhash,
-  namehash,
-  zeroAddress,
-} from "viem";
+import { describe, it } from "bun:test";
+import { type Address, getAddress, zeroAddress } from "viem";
 
 import { MAX_EXPIRY } from "../../script/deploy-constants.js";
 import { expectVar } from "../utils/expectVar.js";
@@ -45,7 +39,6 @@ describe("Resolve", () => {
       });
     }
 
-    named("eth", () => env.deployment.contracts.ETHTLDResolver.address);
     named(
       "reverse",
       () => env.deployment.contracts.DefaultReverseResolver.address,
@@ -57,17 +50,6 @@ describe("Resolve", () => {
   });
 
   describe("L1", () => {
-    it("eth + addr() => ETHTLDResolver", () =>
-      expectResolve({
-        name: "eth",
-        addresses: [
-          {
-            coinType: COIN_TYPE_ETH,
-            value: env.deployment.contracts.ETHTLDResolver.address,
-          },
-        ],
-      }));
-
     it("dnstxt.ens.eth + addr() => DNSTXTResolver", () =>
       expectResolve({
         name: "dnstxt.ens.eth",
@@ -95,53 +77,6 @@ describe("Resolve", () => {
     describe("addr.reverse", () => {
       const label = "user";
       const name = `${label}.eth`;
-
-      it("addr.reverse w/fallback to v1", async () => {
-        const { owner, user: account } = env.namedAccounts;
-
-        // hack: eoa controller
-        await env.deployment.contracts.ETHRegistrarV1.write.addController(
-          [owner.address],
-          { account: owner },
-        );
-        // hack: direct register
-        await env.deployment.contracts.ETHRegistrarV1.write.register(
-          [BigInt(labelhash(label)), account.address, MAX_EXPIRY],
-          { account: owner },
-        );
-        // setup addr(60)
-        await env.deployment.contracts.PublicResolverV1.write.setAddr(
-          [namehash(name), COIN_TYPE_ETH, account.address],
-          { account },
-        );
-        // set resolver
-        await env.deployment.contracts.ENSRegistryV1.write.setResolver(
-          [namehash(name), env.deployment.contracts.PublicResolverV1.address],
-          { account },
-        );
-        // setup name()
-        await env.deployment.contracts.ReverseRegistrarV1.write.setName(
-          [name],
-          {
-            account,
-          },
-        );
-
-        await expectResolve({
-          name: getReverseName(account.address),
-          primary: { value: name },
-        });
-        await expectResolve({
-          name,
-          addresses: [{ coinType: COIN_TYPE_ETH, value: account.address }],
-        });
-        const [primary] =
-          await env.deployment.contracts.UniversalResolverV2.read.reverse([
-            account.address,
-            COIN_TYPE_ETH,
-          ]);
-        expectVar({ primary }).toStrictEqual(name);
-      });
 
       it("addr.reverse", async () => {
         const { deployer, owner: account } = env.namedAccounts;
@@ -257,18 +192,6 @@ describe("Resolve", () => {
           },
         ],
         texts: [{ key: "avatar", value: "https://raffy.xyz/ens.jpg" }],
-      }));
-
-    it("alias replace: dnsalias-replace.raffy.xyz => eth", () =>
-      // `ENS1 dnsalias-replace.ens.eth eth`
-      expectResolve({
-        name: "dnsalias-replace.raffy.xyz",
-        addresses: [
-          {
-            coinType: COIN_TYPE_ETH,
-            value: env.deployment.contracts.ETHTLDResolver.address,
-          },
-        ],
       }));
 
     it("alias rewrite: dnsalias[.raffy.xyz] => dnsalias[.ens.eth]", () =>

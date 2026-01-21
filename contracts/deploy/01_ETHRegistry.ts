@@ -37,7 +37,7 @@ export default execute(
         "eth",
         deployer,
         ethRegistry.address,
-        zeroAddress, // ETHTLDResolver set later
+        zeroAddress,
         0n,
         MAX_EXPIRY,
       ],
