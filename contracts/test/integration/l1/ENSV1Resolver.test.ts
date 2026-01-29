@@ -25,9 +25,6 @@ async function fixture() {
 }
 
 describe("ENSV1Resolver", () => {
-  /// https://github.com/ensdomains/ens-contracts/blob/staging/test/universalResolver/TestResolverCaller.test.ts
-  /// https://github.com/ensdomains/ens-contracts/blob/staging/test/universalResolver/TestUniversalResolver.test.ts
-
   shouldSupportInterfaces({
     contract: () =>
       network.networkHelpers.loadFixture(fixture).then((F) => F.ensV1Resolver),
