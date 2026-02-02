@@ -242,8 +242,9 @@ contract StandardRentPriceOracle is ERC165, Ownable, IRentPriceOracle {
     /// @return The base rate or 0 if not valid, in base units.
     function baseRate(string memory label) public view returns (uint256) {
         uint256 ncp = StringUtils.strlen(label);
+        if (ncp == 0 || ncp > 255) return 0; // too long or too short
         uint256 len = _baseRatePerCp.length;
-        if (ncp == 0 || len == 0) return 0;
+        if (len == 0) return 0; // rates disabled
         return _baseRatePerCp[(ncp > len ? len : ncp) - 1];
     }
 
